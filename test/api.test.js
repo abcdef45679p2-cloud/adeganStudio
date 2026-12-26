@@ -44,6 +44,8 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
     if (rejectKey) return new Response(JSON.stringify({ error: { message: 'Invalid API key' } }), { status: 401, headers: { 'Content-Type': 'application/json' } });
     const b = JSON.parse(opts.body);
     assert.equal(b.response_format.type, 'json_object');
+    assert.ok(b.messages.some(m => m.content.includes('All-in-One Script Generator') && m.content.includes('MASTER PROMPT')),
+      'prompt sumber dari ZIP harus dikirim sebagai konteks ke AI');
     return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: 'Kota yang Hilang', logline: 'L', hook: 'H', scenes: [{ title: 'Buka', durationSec: 5, narration: 'Kota ini hilang.', imagePrompt: 'ancient city', videoPrompt: 'camera push' }], hashtags: ['#sejarah'] }) } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   const clientIp = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
@@ -74,9 +76,13 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
   const routes = await (await fetch(base + '/manus-routes.json')).json(); assert.ok(Array.isArray(routes.routes));
   assert.equal((await fetch(base + '/api/admin/ai')).status, 403);
   assert.equal((await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: '', durationSec: 60 }) })).status, 400);
-  const gen = await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: 'Kota yang hilang', durationSec: 30 }) });
+  const gen = await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: 'Kota yang hilang', durationSec: 30, promptId: '3e9f23a1-d3b5-4ea2-84fd-7332b0402eab' }) });
   assert.equal(gen.status, 200);
   const g = await gen.json(); assert.equal(g.result.title, 'Kota yang Hilang'); assert.equal(g.result.scenes.length, 1);
+  assert.equal(g.meta.sourcePrompt.title, 'All-in-One Script Generator');
+  assert.ok(g.meta.sourcePrompt.prompt.length > 1000);
+  assert.equal(g.meta.skillDownloads.length, 3);
+  assert.ok(g.meta.skillDownloads.every(f => f.url.startsWith('/manus-storage/public/')));
   const chatCalls = calls.filter(c => c.url.endsWith('/chat/completions'));
   assert.equal(chatCalls.length, 1);
   rejectKey = true;

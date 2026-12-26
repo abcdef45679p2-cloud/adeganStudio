@@ -27,7 +27,7 @@ Data awal ada di `server/seed/*.json` (tanpa biner). `server/seed.js` menjalanka
 
 ### API
 
-`GET /api/catalog`, `GET /api/catalog/:id`, `GET /api/prompts`, `GET /api/prompts/:id` membaca DB. `GET /api/ai/status` hanya mengembalikan `{configured, providerReady, model}`. `POST /api/script/generate` memvalidasi input, membatasi rate per IP (hash di DB, 8/jam), memanggil penyedia, memvalidasi JSON hasil, dan menyimpan status generasi tanpa menyimpan IP mentah. `GET /api/auth/me`, `GET /api/auth/login`, `GET /api/oauth/callback`, `POST /api/auth/logout` memakai OAuth Manus. Admin: `GET/PUT /api/admin/ai`, `POST /api/admin/ai/test`, `GET /api/admin/stats`, dilindungi cek role admin server-side.
+`GET /api/catalog`, `GET /api/catalog/:id`, `GET /api/prompts`, `GET /api/prompts/:id` membaca DB. `GET /api/ai/status` hanya mengembalikan `{configured, providerReady, model}`. `POST /api/script/generate` menerima `promptId` dari 19 prompt gratis, memakai prompt terpilih sebagai konteks generator, memvalidasi brief, membatasi rate per IP (hash di DB, 8 generasi sukses/jam), memanggil penyedia dan memvalidasi JSON hasil. Respons mencakup prompt sumber lengkap dan tautan ZIP skill terverifikasi agar frontend menyertakannya di `.md`; isi generasi tetap tidak menyimpan IP mentah. `GET /api/auth/me`, `GET /api/auth/login`, `GET /api/oauth/callback`, `POST /api/auth/logout` memakai OAuth Manus. Admin: `GET/PUT /api/admin/ai`, `POST /api/admin/ai/test`, `GET /api/admin/stats`, dilindungi cek role admin server-side.
 
 ### Secret dan autentikasi
 

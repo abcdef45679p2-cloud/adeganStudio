@@ -214,8 +214,9 @@ async function promptDetail(id) {
   };
 }
 
-function scriptText(r) {
-  const L = [`# ${r.title}`, '', r.logline ? `**${r.logline}**` : '', r.hook ? `HOOK: ${r.hook}` : '', ''];
+function scriptText(r, meta = {}, brief = {}) {
+  if (r.editedText) return r.editedText;
+  const L = [`# ${r.title}`, '', '## Brief produksi', `- Topik: ${brief.topic || '—'}`, `- Tujuan: ${brief.goal || '—'}`, `- Audiens: ${brief.audience || '—'}`, `- Platform: ${brief.platform || '—'}`, `- Durasi: ${brief.durationSec || '—'} detik`, `- Gaya: ${brief.style || '—'}`, `- Bahasa: ${brief.language || '—'}`, '', r.logline ? `**${r.logline}**` : '', r.hook ? `## Hook\n\n${r.hook}` : '', '', '## Naskah & prompt produksi', ''];
   r.scenes.forEach((s, i) => {
     L.push(`## Adegan ${i + 1} — ${s.title} (${s.durationSec} dtk)`, s.narration, '');
     if (s.visual) L.push(`Visual: ${s.visual}`);
@@ -226,12 +227,23 @@ function scriptText(r) {
   if (r.cta) L.push(`CTA: ${r.cta}`, '');
   if (r.caption) L.push(`Caption: ${r.caption}`, '');
   if (r.hashtags?.length) L.push(r.hashtags.join(' '), '');
-  if (r.notes) L.push(`Catatan: ${r.notes}`);
+  if (r.cta) L.push(`CTA: ${r.cta}`, '');
+  if (r.notes) L.push(`Catatan: ${r.notes}`, '');
+  if (meta.sourcePrompt) {
+    const fence = '````';
+    L.push('## Prompt ZIP yang dipakai (teks lengkap)', '', `**${meta.sourcePrompt.title}**`, `Sumber: ${meta.sourcePrompt.sourceUrl || 'Prompt Library AdeganStudio'}`, '', fence + 'text', meta.sourcePrompt.prompt || '', fence, '');
+  }
+  if (meta.skillDownloads?.length) {
+    L.push('## ZIP skill gratis untuk produksi', '', 'Unduh dan gunakan kit yang sesuai dengan alur produksi Anda:', '');
+    for (const f of meta.skillDownloads) L.push(`- [${f.name} — ${f.file}](${f.url})`);
+    L.push('');
+  }
+  L.push('---', `Dibuat oleh AdeganStudio menggunakan ${meta.model || 'AI'}.`, '');
   return L.join('\n');
 }
 function renderResult(r, meta) {
   return `<div class="row" style="justify-content:space-between"><div class="kicker">Naskah siap</div><span class="hint mono">${esc(meta?.model || 'AI')} · ${r.scenes.length} adegan</span></div>
-    <h2 style="margin:10px 0 6px">${esc(r.title)}</h2>${r.logline ? `<p class="muted">${esc(r.logline)}</p>` : ''}
+    <h2 style="margin:10px 0 6px">${esc(r.title)}</h2>${meta?.sourcePrompt ? `<p class="hint">Prompt ZIP dipakai: <b>${esc(meta.sourcePrompt.title)}</b> · teks lengkap dan ZIP skill ada di unduhan .md</p>` : ''}${r.logline ? `<p class="muted">${esc(r.logline)}</p>` : ''}
     ${r.hook ? `<div class="notice" style="border-color:var(--line);background:var(--bg);color:var(--text)"><b class="mono" style="color:var(--neon);font-size:11px">HOOK</b><br>${esc(r.hook)}</div>` : ''}
     <div>${r.scenes.map((s, i) => `<div class="scene"><span class="time">ADEGAN ${i + 1} · ${s.durationSec} dtk</span><h3>${esc(s.title)}</h3><p>${esc(s.narration)}</p>${s.visual ? `<p class="small muted">${esc(s.visual)}</p>` : ''}${s.imagePrompt ? `<div class="pbox"><b style="color:#8FD3FF">IMAGE</b>\n${esc(s.imagePrompt)}</div>` : ''}${s.videoPrompt ? `<div class="pbox"><b style="color:var(--neon)">VIDEO</b>\n${esc(s.videoPrompt)}</div>` : ''}</div>`).join('')}</div>
     ${r.caption ? `<div class="panel" style="margin-top:16px"><h3>Caption</h3><p class="small">${esc(r.caption)}</p><p class="mono small" style="color:var(--neon)">${esc((r.hashtags || []).join(' '))}</p></div>` : ''}
@@ -242,13 +254,13 @@ function renderResult(r, meta) {
 function bindResult(r, brief, meta) {
   let current = r;
   const wire = () => {
-    $('#copyAll').onclick = () => copyText(scriptText(current));
-    $('#dlR').onclick = () => download((current.title || 'naskah').slice(0, 60).replace(/[^\w\s-]/g, '').trim() + '.md', scriptText(current));
+    $('#copyAll').onclick = () => copyText(scriptText(current, meta, brief));
+    $('#dlR').onclick = () => download((current.title || 'naskah').slice(0, 60).replace(/[^\w\s-]/g, '').trim() + '.md', scriptText(current, meta, brief));
     $('#editR').onclick = () => {
       const box = $('#editArea');
       if (box.innerHTML) { box.innerHTML = ''; return; }
       box.innerHTML = `<p class="hint" style="margin-top:14px">Naskah dapat disunting di sini. Simpan untuk memperbarui hasil dan riwayat.</p><textarea class="editor" id="editTa" style="min-height:360px;font-family:inherit;font-size:14px"></textarea><div class="row" style="margin-top:10px"><button class="btn" id="saveEdit">Simpan suntingan</button></div>`;
-      $('#editTa').value = scriptText(current);
+      $('#editTa').value = scriptText(current, meta, brief);
       $('#saveEdit').onclick = () => { current = { ...current, editedText: $('#editTa').value }; saveHistory(brief, current, meta); toast('Suntingan disimpan'); box.innerHTML = ''; };
     };
   };
@@ -277,12 +289,15 @@ async function generator() {
   setNav('generator');
   const params = new URLSearchParams(location.search);
   let status = null; try { status = await api('/api/ai/status'); } catch { /* status opsional */ }
+  let promptLibrary = { items: [] }; try { promptLibrary = await api('/api/prompts'); } catch { /* form tetap tersedia */ }
+  const defaultPrompt = '3e9f23a1-d3b5-4ea2-84fd-7332b0402eab';
   view.innerHTML = `${crumbs([['Generator naskah']])}<div class="kicker">Generator · AI eksternal</div><h1>Dari brief ke naskah adegan</h1>
   <p class="lead">Isi brief singkat. Server menyusun narasi, hook, prompt gambar, dan prompt video lewat penyedia AI yang dikonfigurasi pemilik.</p>
   <div id="cfgNote">${status && !status.configured ? '<div class="notice" style="margin:18px 0">Generator belum dikonfigurasi: pemilik perlu menambahkan API key dan pengaturan model di <a href="/admin" data-link style="color:var(--warn)">Admin</a>.</div>' : ''}</div>
   <div class="generator" style="margin-top:22px">
     <form class="panel" id="gform">
       <div class="form-grid">
+        <div class="field full"><label for="promptId">Prompt sumber dari ZIP</label><select id="promptId"><option value="">Pilih prompt…</option>${promptLibrary.items.map(p => `<option value="${esc(p.id)}" ${p.id === defaultPrompt ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select><span class="hint">Prompt yang dipilih memandu AI dan teks lengkapnya ikut di unduhan .md.</span></div>
         <div class="field full"><label for="topic">Topik *</label><textarea id="topic" required maxlength="500" placeholder="Contoh: Kota Pompeii terkubur dalam satu malam">${esc(params.get('topic') || '')}</textarea></div>
         <div class="field"><label for="goal">Tujuan</label><input id="goal" maxlength="400" placeholder="Edukasi, hibur, penasaran"></div>
         <div class="field"><label for="audience">Audiens</label><input id="audience" maxlength="300" placeholder="Gen Z Indonesia, orang tua"></div>
@@ -299,7 +314,7 @@ async function generator() {
   bindHistory();
   $('#gform').onsubmit = async (e) => {
     e.preventDefault();
-    const brief = { topic: $('#topic').value.trim(), goal: $('#goal').value, audience: $('#audience').value, platform: $('#platform').value, language: $('#language').value, style: $('#style').value, durationSec: Number($('#durationSec').value) };
+    const brief = { topic: $('#topic').value.trim(), promptId: $('#promptId').value, goal: $('#goal').value, audience: $('#audience').value, platform: $('#platform').value, language: $('#language').value, style: $('#style').value, durationSec: Number($('#durationSec').value) };
     if (!brief.topic) return toast('Topik wajib diisi', 'error');
     const btn = $('#genBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Menyusun naskah…';
     $('#result').innerHTML = '<div class="result-empty"><div><div class="spinner" style="margin:0 auto 12px;border-color:var(--line);border-top-color:var(--neon)"></div>AI sedang menyusun adegan…</div></div>';

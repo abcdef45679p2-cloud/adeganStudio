@@ -8,6 +8,12 @@ const ai = require('./server/ai');
 const { buildMessages, validateBrief } = require('./server/prompt-builder');
 const attachments = require('./server/seed/attachments.json');
 const archives = require('./server/seed/archives.json');
+const skillDownloads = [
+  { name: 'Scarred Ricks Character + Skill', file: 'ricks-character-scarred-skill.zip', url: '/manus-storage/public/ricks-character-scarred-skill_c77a5ae7.zip' },
+  { name: 'Ricks Clips Kit', file: 'ricks-clips-kit_1.zip', url: '/manus-storage/public/ricks-clips-kit_1_8dde091d.zip' },
+  { name: 'Ricks Clips Kit — Walk Layers (small)', file: 'walk_layers_40_small.zip', url: '/manus-storage/public/walk_layers_40_small_45fdba70.zip' },
+];
+const DEFAULT_PROMPT_ID = '3e9f23a1-d3b5-4ea2-84fd-7332b0402eab';
 
 const VERSION = '2.0.0';
 const PORT = Number(process.env.PORT) || 3000;
@@ -82,13 +88,16 @@ app.post('/api/script/generate', waitDb(async (req, res) => {
   try {
     if (await db.countRecentGenerations(req.ip, 1) >= 8) return res.status(429).json({ error: 'Batas 8 naskah per jam tercapai. Coba lagi nanti.' });
     const cfg = await db.getAI();
-    const messages = buildMessages(brief);
+    const promptId = brief.promptId || DEFAULT_PROMPT_ID;
+    const sourcePrompt = await db.getPrompt(promptId);
+    if (!sourcePrompt) return res.status(400).json({ error: 'Prompt sumber tidak ditemukan. Pilih prompt lain dari ZIP.' });
+    const messages = buildMessages(brief, sourcePrompt);
     let content;
     try { content = await ai.chat(cfg, messages, { json: true }); }
     catch (e) { if (/naskah|JSON/i.test(e.message) && e.statusCode === 502) content = await ai.chat(cfg, messages, { json: false }); else throw e; }
     const result = ai.normalizeScript(ai.parseJson(content), brief.durationSec);
     await db.recordGeneration({ topic: brief.topic, status: 'ok', model: cfg.model, result, ip: req.ip });
-    res.json({ result, meta: { model: cfg.model, generatedAt: new Date().toISOString() } });
+    res.json({ result, meta: { model: cfg.model, generatedAt: new Date().toISOString(), sourcePrompt: { id: sourcePrompt.id, title: sourcePrompt.title, prompt: sourcePrompt.prompt, sourceUrl: sourcePrompt.sourceUrl }, skillDownloads } });
   } catch (e) {
     await db.recordGeneration({ topic: brief.topic, status: 'failed', model: null, result: null, ip: req.ip }).catch(() => {});
     const isAI = e instanceof ai.AIError || (Number.isInteger(e?.statusCode) && e.statusCode >= 400 && e.statusCode < 600);
