@@ -42,18 +42,24 @@ async function chat(ai, messages, { json = true } = {}) {
   };
   if (json) body.response_format = { type: 'json_object' };
   let res;
-  try {
-    res = await fetcher(base + '/chat/completions', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify(body),
-    });
-  } catch { throw new AIError('Tidak dapat menghubungi penyedia AI. Periksa base URL dan jaringan.'); }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      res = await fetcher(base + '/chat/completions', {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+        body: JSON.stringify(body),
+      });
+    } catch { throw new AIError('Tidak dapat menghubungi penyedia AI. Periksa base URL dan jaringan.'); }
+    if (res.status !== 503 || attempt === 1) break;
+    console.warn('[ai] penyedia sibuk 503; retry terbatas');
+    await new Promise(resolve => setTimeout(resolve, 1200));
+  }
   if (!res.ok) {
     console.warn('[ai] penyedia menolak', res.status);
     if (res.status === 401 || res.status === 403) throw new AIError('API key ditolak oleh penyedia (401/403).', 502);
     if (res.status === 404) throw new AIError('Endpoint atau model tidak ditemukan oleh penyedia (404).', 502);
     if (res.status === 429) throw new AIError('Batas permintaan penyedia tercapai (429). Coba lagi nanti.', 503);
+    if (res.status === 503) throw new AIError('Gemini sedang sibuk (503). Sistem sudah mencoba ulang sekali; tunggu sebentar lalu coba lagi.', 503);
     throw new AIError(`Penyedia AI mengembalikan kesalahan (${res.status}).`);
   }
   const data = await readJsonLimited(res);
