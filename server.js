@@ -5,7 +5,7 @@ const path = require('path');
 const db = require('./server/db');
 const auth = require('./server/auth');
 const ai = require('./server/ai');
-const { buildMessages, validateBrief } = require('./server/prompt-builder');
+const { buildMessages, buildTopicMessages, normalizeTopics, validateBrief } = require('./server/prompt-builder');
 const attachments = require('./server/seed/attachments.json');
 const archives = require('./server/seed/archives.json');
 const skillDownloads = [
@@ -79,6 +79,36 @@ app.get('/api/prompts/:id', waitDb(async (req, res) => {
 app.get('/api/ai/status', waitDb(async (req, res) => {
   const a = await db.getAI();
   res.json({ providerReady: Boolean(ai.apiKey()), configured: Boolean(ai.apiKey()) && Boolean(a.model), model: a.model, provider: new URL(a.baseUrl).hostname });
+}));
+
+app.post('/api/script/topics', waitDb(async (req, res) => {
+  let brief;
+  try { brief = validateBrief({ ...(req.body || {}), topic: '', autoTopic: true, durationSec: req.body?.durationSec || 60 }); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+  if (!simpleLimit(req, 3, 60 * 60 * 1000)) return res.status(429).json({ error: 'Batas 3 daftar rekomendasi topik per jam tercapai. Coba lagi nanti.' });
+  try {
+    const cfg = await db.getAI();
+    const sourcePrompt = await db.getPrompt(brief.promptId || DEFAULT_PROMPT_ID);
+    if (!sourcePrompt) return res.status(400).json({ error: 'Prompt sumber tidak ditemukan. Pilih prompt lain dari ZIP.' });
+    const messages = buildTopicMessages(brief, sourcePrompt);
+    let content = await ai.chat(cfg, messages, { json: true });
+    let topics;
+    try { topics = normalizeTopics(ai.parseJson(content)); }
+    catch (firstError) {
+      const repairMessages = [
+        ...messages,
+        { role: 'assistant', content: String(content).slice(0, 12000) },
+        { role: 'user', content: `PERBAIKI FORMAT JSON: Jawaban sebelumnya tidak berisi tepat 10 rekomendasi valid. Kembalikan satu JSON {"topics":[{"title":"...","premise":"..."}]} yang berisi tepat 10 topik unik, masing-masing title dan premise terisi. Kesalahan: ${String(firstError.message).slice(0, 180)}.` },
+      ];
+      try { content = await ai.chat(cfg, repairMessages, { json: true }); topics = normalizeTopics(ai.parseJson(content)); }
+      catch { throw new ai.AIError('AI belum menghasilkan 10 rekomendasi topik yang bisa dibaca setelah satu kali perbaikan. Coba lagi.', 502); }
+    }
+    res.json({ topics, meta: { model: cfg.model, generatedAt: new Date().toISOString(), sourcePrompt: { id: sourcePrompt.id, title: sourcePrompt.title, prompt: sourcePrompt.prompt, sourceUrl: sourcePrompt.sourceUrl } } });
+  } catch (e) {
+    const code = e instanceof ai.AIError || (Number.isInteger(e?.statusCode) && e.statusCode >= 400 && e.statusCode < 600) ? e.statusCode : 500;
+    if (code >= 500) console.error('[topics] gagal', e.message);
+    res.status(code).json({ error: code === 500 ? 'Gagal membuat rekomendasi topik. Coba lagi.' : e.message });
+  }
 }));
 
 app.post('/api/script/generate', waitDb(async (req, res) => {

@@ -217,7 +217,7 @@ async function promptDetail(id) {
 
 function scriptText(r, meta = {}, brief = {}) {
   if (r.editedText) return r.editedText;
-  const L = [`# ${r.title}`, '', '## Brief produksi', `- Topik: ${brief.autoTopic ? `Dibuat otomatis oleh AI — ${r.title}` : (brief.topic || '—')}`, `- Konteks cerita: ${storyContextLabels[brief.storyContext] || storyContextLabels.random}`, `- Referensi jalan cerita: ${brief.storyReference || '—'}`, `- Tujuan: ${brief.goal || '—'}`, `- Audiens: ${brief.audience || '—'}`, `- Platform: ${brief.platform || '—'}`, `- Durasi: ${brief.durationSec || '—'} detik`, `- Gaya: ${brief.style || '—'}`, `- Bahasa: ${brief.language || '—'}`, '', r.logline ? `**${r.logline}**` : '', r.hook ? `## Hook\n\n${r.hook}` : '', '', '## Naskah & prompt produksi', ''];
+  const L = [`# ${r.title}`, '', '## Brief produksi', `- Topik: ${brief.autoTopic ? `Dibuat otomatis oleh AI — ${r.title}` : (brief.topic || '—')}`, `- Premis topik: ${brief.topicPremise || '—'}`, `- Konteks cerita: ${storyContextLabels[brief.storyContext] || storyContextLabels.random}`, `- Referensi jalan cerita: ${brief.storyReference || '—'}`, `- Tujuan: ${brief.goal || '—'}`, `- Audiens: ${brief.audience || '—'}`, `- Platform: ${brief.platform || '—'}`, `- Durasi: ${brief.durationSec || '—'} detik`, `- Gaya: ${brief.style || '—'}`, `- Bahasa: ${brief.language || '—'}`, '', r.logline ? `**${r.logline}**` : '', r.hook ? `## Hook\n\n${r.hook}` : '', '', '## Naskah & prompt produksi', ''];
   r.scenes.forEach((s, i) => {
     L.push(`## Adegan ${i + 1} — ${s.title} (${s.durationSec} dtk)`, s.narration, '');
     if (s.visual) L.push(`Visual: ${s.visual}`);
@@ -241,6 +241,34 @@ function scriptText(r, meta = {}, brief = {}) {
   L.push('---', `Dibuat oleh AdeganStudio menggunakan ${meta.model || 'AI'}.`, '');
   return L.join('\n');
 }
+async function downloadProductionZip(r, meta, brief) {
+  if (!window.AdeganScriptZip) throw new Error('Utilitas ZIP tidak termuat. Muat ulang halaman dan coba lagi.');
+  const slug = String(r.title || 'naskah').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'naskah';
+  const files = [];
+  files.push({ name: 'README-paket.txt', data: `PAKET PRODUKSI ADEGANSTUDIO\n\nTopik: ${brief.topic || r.title}\nKonteks: ${storyContextLabels[brief.storyContext] || storyContextLabels.random}\nGaya: ${brief.style || '—'}\n\nIsi paket:\n- naskah-lengkap.md: naskah terstruktur, prompt produksi, prompt template yang dipilih.\n- adegan/: naskah dan prompt gambar/video setiap adegan secara terpisah.\n- prompt/: prompt template lengkap dan ringkasan brief.\n- skills/: arsip skill gratis yang dipakai sebagai kit produksi.\n\nGunakan kit sesuai lisensi dan atribusi kreator aslinya. Materi berbayar tidak disertakan.\n` });
+  files.push({ name: 'naskah-lengkap.md', data: scriptText(r, meta, brief) });
+  files.push({ name: 'prompt/prompt-template-lengkap.txt', data: meta.sourcePrompt?.prompt || 'Prompt template tidak tersedia.' });
+  files.push({ name: 'prompt/brief-produksi.txt', data: `Topik: ${brief.topic || r.title}\nPremis topik: ${brief.topicPremise || '—'}\nKonteks: ${storyContextLabels[brief.storyContext] || storyContextLabels.random}\nReferensi jalan cerita: ${brief.storyReference || '—'}\nTujuan: ${brief.goal || '—'}\nAudiens: ${brief.audience || '—'}\nPlatform: ${brief.platform || '—'}\nDurasi: ${brief.durationSec || '—'} detik\nGaya: ${brief.style || '—'}\nBahasa: ${brief.language || '—'}\n` });
+  r.scenes.forEach((scene, index) => {
+    const number = String(index + 1).padStart(2, '0');
+    files.push({ name: `adegan/adegan-${number}.md`, data: `# Adegan ${index + 1}: ${scene.title}\n\nDurasi: ${scene.durationSec} detik\n\n## Narasi\n${scene.narration || ''}\n\n## Visual\n${scene.visual || '—'}\n\n## Image prompt\n${scene.imagePrompt || '—'}\n\n## Video prompt\n${scene.videoPrompt || '—'}\n` });
+  });
+  if (!Array.isArray(meta.skillDownloads) || !meta.skillDownloads.length) throw new Error('Daftar ZIP skill tidak tersedia; paket tidak dibuat agar isi tidak parsial.');
+  for (const skill of meta.skillDownloads) {
+    const response = await fetch(skill.url, { credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`ZIP skill “${skill.name}” gagal diunduh (${response.status}); paket belum dibuat.`);
+    const data = await response.arrayBuffer();
+    if (!data.byteLength || data.byteLength > 80 * 1024 * 1024) throw new Error(`Ukuran ZIP skill “${skill.name}” tidak valid.`);
+    const signature = new Uint8Array(data, 0, Math.min(4, data.byteLength));
+    if (signature.length < 4 || signature[0] !== 0x50 || signature[1] !== 0x4b || ![0x03, 0x05, 0x07].includes(signature[2]) || ![0x04, 0x06, 0x08].includes(signature[3]))
+      throw new Error(`Berkas skill “${skill.name}” bukan arsip ZIP yang valid. Pastikan sesi situs sudah masuk; paket tidak dibuat parsial.`);
+    files.push({ name: `skills/${String(skill.file).replace(/^.*[\\/]/, '')}`, data: new Uint8Array(data) });
+  }
+  const bytes = window.AdeganScriptZip.createZip(files);
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+  const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${slug}-paket-produksi.zip`; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
 function renderResult(r, meta) {
   return `<div class="row" style="justify-content:space-between"><div class="kicker">Naskah siap</div><span class="hint mono">${esc(meta?.model || 'AI')} · ${r.scenes.length} adegan</span></div>
     <h2 style="margin:10px 0 6px">${esc(r.title)}</h2>${meta?.sourcePrompt ? `<p class="hint">Prompt ZIP dipakai: <b>${esc(meta.sourcePrompt.title)}</b> · teks lengkap dan ZIP skill ada di unduhan .md</p>` : ''}${r.logline ? `<p class="muted">${esc(r.logline)}</p>` : ''}
@@ -248,7 +276,7 @@ function renderResult(r, meta) {
     <div>${r.scenes.map((s, i) => `<div class="scene"><span class="time">ADEGAN ${i + 1} · ${s.durationSec} dtk</span><h3>${esc(s.title)}</h3><p>${esc(s.narration)}</p>${s.visual ? `<p class="small muted">${esc(s.visual)}</p>` : ''}${s.imagePrompt ? `<div class="pbox"><b style="color:#8FD3FF">IMAGE</b>\n${esc(s.imagePrompt)}</div>` : ''}${s.videoPrompt ? `<div class="pbox"><b style="color:var(--neon)">VIDEO</b>\n${esc(s.videoPrompt)}</div>` : ''}</div>`).join('')}</div>
     ${r.caption ? `<div class="panel" style="margin-top:16px"><h3>Caption</h3><p class="small">${esc(r.caption)}</p><p class="mono small" style="color:var(--neon)">${esc((r.hashtags || []).join(' '))}</p></div>` : ''}
     ${r.notes ? `<p class="hint" style="margin-top:12px">${esc(r.notes)}</p>` : ''}
-    <div class="row" style="margin-top:16px"><button class="btn btn-neon" id="copyAll">Salin seluruh naskah</button><button class="btn" id="editR">Sunting</button><button class="btn btn-ghost" id="dlR">Unduh .md</button></div>
+    <div class="row" style="margin-top:16px"><button class="btn btn-neon" id="copyAll">Salin seluruh naskah</button><button class="btn" id="editR">Sunting</button><button class="btn btn-ghost" id="dlR">Unduh .md</button><button class="btn btn-ghost" id="zipR">Unduh paket ZIP</button></div>
     <div id="editArea"></div>`;
 }
 function bindResult(r, brief, meta) {
@@ -265,6 +293,12 @@ function bindResult(r, brief, meta) {
     };
   };
   wire();
+  $('#zipR').onclick = async () => {
+    const button = $('#zipR'); button.disabled = true; button.textContent = 'Mengemas prompt & skill…';
+    try { await downloadProductionZip(current, meta || {}, brief || {}); toast('Paket ZIP naskah, adegan, prompt, dan skill berhasil dibuat'); }
+    catch (e) { toast(e.message, 'error'); }
+    finally { button.disabled = false; button.textContent = 'Unduh paket ZIP'; }
+  };
 }
 function saveHistory(brief, result, meta) {
   const k = 'adegan-history';
@@ -291,6 +325,7 @@ async function generator() {
   let status = null; try { status = await api('/api/ai/status'); } catch { /* status opsional */ }
   let promptLibrary = { items: [] }; try { promptLibrary = await api('/api/prompts'); } catch { /* form tetap tersedia */ }
   const defaultPrompt = '3e9f23a1-d3b5-4ea2-84fd-7332b0402eab';
+  let recommendations = []; let selectedPremise = '';
   view.innerHTML = `${crumbs([['Generator naskah']])}<div class="kicker">Generator · AI eksternal</div><h1>Dari brief ke naskah adegan</h1>
   <p class="lead">Isi brief singkat. Server menyusun narasi, hook, prompt gambar, dan prompt video lewat penyedia AI yang dikonfigurasi pemilik.</p>
   <div id="cfgNote">${status && !status.configured ? '<div class="notice" style="margin:18px 0">Generator belum dikonfigurasi: pemilik perlu menambahkan API key dan pengaturan model di <a href="/admin" data-link style="color:var(--warn)">Admin</a>.</div>' : ''}</div>
@@ -298,8 +333,8 @@ async function generator() {
     <form class="panel" id="gform">
       <div class="form-grid">
         <div class="field full"><label for="promptId">Prompt sumber dari ZIP</label><select id="promptId"><option value="">Pilih prompt…</option>${promptLibrary.items.map(p => `<option value="${esc(p.id)}" ${p.id === defaultPrompt ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select><span class="hint">Prompt yang dipilih memandu AI dan teks lengkapnya ikut di unduhan .md.</span></div>
-        <div class="field full"><label class="row" style="justify-content:flex-start;gap:10px"><input id="autoTopic" type="checkbox" style="width:auto"> Buatkan topik dan jalan cerita otomatis dari konteks</label><span class="hint">Centang untuk meminta AI memilih satu ide baru; atau isi topik sendiri.</span></div>
-        <div class="field full"><label for="topic">Topik (opsional bila otomatis)</label><textarea id="topic" maxlength="500" placeholder="Contoh: salah paham kecil di grup keluarga yang mengubah rencana akhir pekan">${esc(params.get('topic') || '')}</textarea></div>
+        <div class="field full"><label>Rekomendasi topik dari AI</label><button class="btn btn-ghost" id="genTopics" type="button">Buat 10 rekomendasi topik</button><span class="hint">AI membuat sepuluh ide berbeda dari konteks dan referensi di bawah. Pilih satu untuk dijadikan topik naskah.</span><div id="topicResults" style="display:grid;gap:8px;margin-top:12px"></div></div>
+        <div class="field full"><label for="topic">Topik naskah *</label><textarea id="topic" required maxlength="500" placeholder="Tulis topik sendiri atau pilih salah satu rekomendasi AI">${esc(params.get('topic') || '')}</textarea><span class="hint" id="chosenTopicHint">Naskah AI akan mengikuti topik yang dipilih atau ditulis di sini.</span></div>
         <div class="field full"><label for="storyContext">Konteks kehidupan sehari-hari</label><select id="storyContext">${[['random','Acak dan variatif'],['family','Keluarga dan rumah'],['school','Sekolah/kampus'],['work','Tempat kerja/usaha kecil'],['friends','Pertemanan/komunitas'],['neighborhood','Tetangga/lingkungan'],['commute','Transportasi/perjalanan'],['money','Uang/belanja/rencana hidup'],['digital','Media sosial/kehidupan digital'],['service','Pelanggan/layanan publik'],['habits','Rutinitas/kesehatan/kebiasaan'],['relationship','Hubungan pasangan dewasa']].map(([v,l]) => `<option value="${v}">${l}</option>`).join('')}</select><span class="hint">Pilih satu segmen atau biarkan acak agar latar dan konfliknya bervariasi.</span></div>
         <div class="field full"><label for="storyReference">Referensi jalan cerita (opsional)</label><textarea id="storyReference" maxlength="1200" placeholder="Contoh: seseorang menabung untuk membantu orang tua, tetapi muncul kebutuhan tak terduga; tutup dengan pilihan yang hangat dan realistis."></textarea></div>
         <div class="field"><label for="goal">Tujuan</label><input id="goal" maxlength="400" placeholder="Edukasi, hibur, penasaran"></div>
@@ -315,10 +350,28 @@ async function generator() {
   </div>
   <div id="historyWrap">${historyPanel()}</div>`;
   bindHistory();
+  $('#genTopics').onclick = async () => {
+    const button = $('#genTopics'); button.disabled = true; button.innerHTML = '<span class="spinner"></span> Menghasilkan 10 ide…';
+    $('#topicResults').innerHTML = '<div class="notice">AI sedang menyusun sepuluh rekomendasi dari konteks dan referensi Anda.</div>';
+    const topicBrief = { storyContext: $('#storyContext').value, storyReference: $('#storyReference').value.trim(), promptId: $('#promptId').value, goal: $('#goal').value, audience: $('#audience').value, platform: $('#platform').value, language: $('#language').value, style: $('#style').value, durationSec: Number($('#durationSec').value) };
+    try {
+      const data = await api('/api/script/topics', { method: 'POST', body: topicBrief }); recommendations = data.topics;
+      $('#topicResults').innerHTML = recommendations.map((item, index) => `<div class="panel" style="padding:12px"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><strong>${index + 1}. ${esc(item.title)}</strong><p class="small muted" style="margin:6px 0 0">${esc(item.premise)}</p></div><button class="btn btn-sm" type="button" data-topic-choice="${index}">Pilih</button></div></div>`).join('');
+    } catch (e) { $('#topicResults').innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
+    finally { button.disabled = false; button.textContent = 'Buat 10 rekomendasi topik'; }
+  };
+  $('#topicResults').onclick = e => {
+    const button = e.target.closest('[data-topic-choice]'); if (!button) return;
+    const item = recommendations[Number(button.dataset.topicChoice)]; if (!item) return;
+    selectedPremise = item.premise;
+    $('#topic').value = item.title; $('#chosenTopicHint').textContent = `Dipilih: ${item.title} — ${item.premise}`;
+    $('#topic').focus(); toast('Topik dipilih. Naskah akan mengikuti ide ini.');
+  };
+  $('#topic').oninput = () => { selectedPremise = ''; $('#chosenTopicHint').textContent = 'Naskah AI akan mengikuti topik yang dipilih atau ditulis di sini.'; };
   $('#gform').onsubmit = async (e) => {
     e.preventDefault();
-    const brief = { topic: $('#topic').value.trim(), autoTopic: $('#autoTopic').checked, storyContext: $('#storyContext').value, storyReference: $('#storyReference').value.trim(), promptId: $('#promptId').value, goal: $('#goal').value, audience: $('#audience').value, platform: $('#platform').value, language: $('#language').value, style: $('#style').value, durationSec: Number($('#durationSec').value) };
-    if (!brief.topic && !brief.autoTopic) return toast('Isi topik atau centang Buatkan topik otomatis', 'error');
+    const brief = { topic: $('#topic').value.trim(), topicPremise: selectedPremise, autoTopic: false, storyContext: $('#storyContext').value, storyReference: $('#storyReference').value.trim(), promptId: $('#promptId').value, goal: $('#goal').value, audience: $('#audience').value, platform: $('#platform').value, language: $('#language').value, style: $('#style').value, durationSec: Number($('#durationSec').value) };
+    if (!brief.topic) return toast('Isi topik atau pilih satu dari 10 rekomendasi AI', 'error');
     const btn = $('#genBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Menyusun naskah…';
     $('#result').innerHTML = '<div class="result-empty"><div><div class="spinner" style="margin:0 auto 12px;border-color:var(--line);border-top-color:var(--neon)"></div>AI sedang menyusun adegan…</div></div>';
     try {
