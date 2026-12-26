@@ -35,7 +35,7 @@ Data awal ada di `server/seed/*.json` (tanpa biner). `server/seed.js` menjalanka
 
 ### Penyedia AI
 
-Base URL OpenAI-compatible (default `https://generativelanguage.googleapis.com/v1beta/openai`, model `gemini-3.5-flash`, sesuai API key Gemini milik pemilik), dibatasi HTTPS, tanpa kredensial di URL, host tidak boleh localhost/IP privat, redirect ditolak, timeout 90 detik, respons dibatasi 1 MiB. Request `POST {base}/chat/completions` dengan `response_format: json_object`, maksimal 3000 token default. HTTP 503 di-retry satu kali dengan jeda pendek; 429 tidak di-retry. Log hanya status/kode, tanpa isi key atau respons mentah.
+Base URL OpenAI-compatible (default `https://generativelanguage.googleapis.com/v1beta/openai`, model `gemini-3.5-flash`, sesuai API key Gemini milik pemilik), dibatasi HTTPS, tanpa kredensial di URL, host tidak boleh localhost/IP privat, redirect ditolak, timeout 90 detik, respons dibatasi 1 MiB. Request `POST {base}/chat/completions` dengan `response_format: json_object`, maksimal 3000 token default. HTTP 503 di-retry satu kali dengan jeda pendek; jika konten/struktur bukan JSON valid, server meminta perbaikan format satu kali. 429 tidak di-retry. Log hanya status/kode, tanpa isi key atau respons mentah.
 
 ## Desain — Ruang Potong Elektrik
 

@@ -325,7 +325,9 @@ async function generator() {
     } catch (err) {
       const denied = /API key|key ditolak|401|403|404|model/i.test(err.message);
       const busy = /Gemini sedang sibuk|503/i.test(err.message);
+      const badFormat = /format.*JSON|JSON valid|perbaikan otomatis/i.test(err.message);
       const hint = busy ? 'Gemini sedang mengalami gangguan sementara. Sistem sudah mencoba ulang sekali. Brief Anda tetap tersimpan di form; tunggu sebentar sebelum mencoba lagi agar tidak mengirim permintaan berulang.'
+        : badFormat ? 'Gemini sempat memberi format jawaban yang salah. Sistem sudah meminta perbaikan otomatis sekali; brief Anda tetap ada. Coba sekali lagi, atau pilih prompt ZIP yang lebih ringkas.'
         : !status?.configured ? 'Pemilik perlu menambahkan API key lewat secret AI_PROVIDER_API_KEY.'
         : denied ? 'Periksa API key penyedia dan pilihan model/alamat penyedia di Admin, lalu coba lagi.'
         : 'Brief Anda tetap di form. Coba lagi tanpa mengetik ulang.';

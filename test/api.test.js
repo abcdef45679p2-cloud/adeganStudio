@@ -38,6 +38,7 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
   let rejectKey = false;
   let temporary503 = true;
   let always503 = false;
+  let malformedOnce = true;
   ai.setFetch(async (url, opts) => {
     calls.push({ url, opts });
     assert.match(url, /^https:\/\/api\.mock\.test\/v1\//);
@@ -52,6 +53,11 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
     assert.equal(b.response_format.type, 'json_object');
     assert.ok(b.messages.some(m => m.content.includes('All-in-One Script Generator') && m.content.includes('MASTER PROMPT')),
       'prompt sumber dari ZIP harus dikirim sebagai konteks ke AI');
+    const repair = b.messages.some(m => m.content.includes('PERBAIKI FORMAT JSON'));
+    if (!repair && malformedOnce) {
+      malformedOnce = false;
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Ini hasilnya: judul dan adegan...' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: 'Kota yang Hilang', logline: 'L', hook: 'H', scenes: [{ title: 'Buka', durationSec: 5, narration: 'Kota ini hilang.', imagePrompt: 'ancient city', videoPrompt: 'camera push' }], hashtags: ['#sejarah'] }) } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   const clientIp = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
@@ -90,7 +96,8 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
   assert.equal(g.meta.skillDownloads.length, 3);
   assert.ok(g.meta.skillDownloads.every(f => f.url.startsWith('/manus-storage/public/')));
   const chatCalls = calls.filter(c => c.url.endsWith('/chat/completions'));
-  assert.equal(chatCalls.length, 2, 'satu 503 pertama harus di-retry dan pulih');
+  assert.equal(chatCalls.length, 3, 'satu 503 di-retry dan respons non-JSON diperbaiki otomatis');
+  assert.ok(JSON.parse(chatCalls[2].opts.body).messages.some(m => m.content.includes('PERBAIKI FORMAT JSON')));
   rejectKey = true;
   const denied = await fetch(base + '/api/script/generate', { method: 'POST', headers: { ...genHeaders, 'X-Forwarded-For': `198.51.100.${Math.floor(Math.random() * 200) + 1}` }, body: JSON.stringify({ topic: 'Key salah', durationSec: 30 }) });
   assert.equal(denied.status, 502, '401 penyedia diterjemahkan ke 502 tanpa crash');
