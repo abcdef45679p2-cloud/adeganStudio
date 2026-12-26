@@ -35,15 +35,19 @@ test('base URL memblokir HTTP, kredensial, dan host lokal', () => {
 
 test('rute publik, generator AI nyata via transport mock, dan proteksi admin', async (t) => {
   const calls = [];
+  let rejectKey = false;
   ai.setFetch(async (url, opts) => {
     calls.push({ url, opts });
     assert.match(url, /^https:\/\/api\.mock\.test\/v1\//);
     assert.equal(opts.headers.Authorization, 'Bearer test-key-123456');
     if (url.endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'mock-model' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (rejectKey) return new Response(JSON.stringify({ error: { message: 'Invalid API key' } }), { status: 401, headers: { 'Content-Type': 'application/json' } });
     const b = JSON.parse(opts.body);
     assert.equal(b.response_format.type, 'json_object');
     return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: 'Kota yang Hilang', logline: 'L', hook: 'H', scenes: [{ title: 'Buka', durationSec: 5, narration: 'Kota ini hilang.', imagePrompt: 'ancient city', videoPrompt: 'camera push' }], hashtags: ['#sejarah'] }) } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
+  const clientIp = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
+  const genHeaders = { 'Content-Type': 'application/json', 'X-Forwarded-For': clientIp };
   process.env.AI_PROVIDER_API_KEY = 'test-key-123456';
   process.env.ADMIN_EMAIL = 'owner@example.com';
   const db = require('../server/db');
@@ -69,12 +73,19 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
   assert.equal((await fetch(base + '/api/catalog/does-not-exist')).status, 404);
   const routes = await (await fetch(base + '/manus-routes.json')).json(); assert.ok(Array.isArray(routes.routes));
   assert.equal((await fetch(base + '/api/admin/ai')).status, 403);
-  assert.equal((await fetch(base + '/api/script/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: '', durationSec: 60 }) })).status, 400);
-  const gen = await fetch(base + '/api/script/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: 'Kota yang hilang', durationSec: 30 }) });
+  assert.equal((await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: '', durationSec: 60 }) })).status, 400);
+  const gen = await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: 'Kota yang hilang', durationSec: 30 }) });
   assert.equal(gen.status, 200);
   const g = await gen.json(); assert.equal(g.result.title, 'Kota yang Hilang'); assert.equal(g.result.scenes.length, 1);
   const chatCalls = calls.filter(c => c.url.endsWith('/chat/completions'));
   assert.equal(chatCalls.length, 1);
+  rejectKey = true;
+  const denied = await fetch(base + '/api/script/generate', { method: 'POST', headers: { ...genHeaders, 'X-Forwarded-For': `198.51.100.${Math.floor(Math.random() * 200) + 1}` }, body: JSON.stringify({ topic: 'Key salah', durationSec: 30 }) });
+  assert.equal(denied.status, 502, '401 penyedia diterjemahkan ke 502 tanpa crash');
+  const deniedBody = await denied.json();
+  assert.match(deniedBody.error, /API key ditolak/);
+  const afterFail = await fetch(base + '/api/health'); assert.equal(afterFail.status, 200);
+  assert.equal((await afterFail.json()).db, true, 'server tetap hidup setelah penyedia menolak key');
   const st = await (await fetch(base + '/api/ai/status')).json(); assert.equal(st.providerReady, true);
   const me = await (await fetch(base + '/api/auth/me')).json(); assert.equal(me.user, null);
 });

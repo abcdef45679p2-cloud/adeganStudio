@@ -91,7 +91,9 @@ app.post('/api/script/generate', waitDb(async (req, res) => {
     res.json({ result, meta: { model: cfg.model, generatedAt: new Date().toISOString() } });
   } catch (e) {
     await db.recordGeneration({ topic: brief.topic, status: 'failed', model: null, result: null, ip: req.ip }).catch(() => {});
-    const code = e instanceof ai.AIError ? e.statusCode : 500;
+    const isAI = e instanceof ai.AIError || (Number.isInteger(e?.statusCode) && e.statusCode >= 400 && e.statusCode < 600);
+    const code = isAI ? e.statusCode : 500;
+    if (code >= 500) console.error('[generate] gagal', e.message);
     res.status(code).json({ error: code === 500 ? 'Gagal membuat naskah. Coba lagi.' : e.message });
   }
 }));

@@ -110,4 +110,4 @@ function normalizeScript(raw, durationSec) {
   };
 }
 
-module.exports = { chat, testConnection, parseJson, normalizeScript, validateBaseUrl, apiKey, setFetch };
+module.exports = { AIError, chat, testConnection, parseJson, normalizeScript, validateBaseUrl, apiKey, setFetch };

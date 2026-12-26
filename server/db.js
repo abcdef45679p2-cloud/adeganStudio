@@ -138,7 +138,7 @@ function isAdmin(user) { return Boolean(user && user.role === 'admin' && adminEm
 
 function hashIp(ip) { return crypto.createHash('sha256').update('adegan:' + String(ip || '')).digest('hex'); }
 async function countRecentGenerations(ip, hours = 1) {
-  const rows = await query('SELECT COUNT(*) AS n FROM generations WHERE ipHash = ? AND createdAt > (NOW() - INTERVAL ? HOUR)', [hashIp(ip), hours]);
+  const rows = await query('SELECT COUNT(*) AS n FROM generations WHERE ipHash = ? AND status = \'ok\' AND createdAt > (NOW() - INTERVAL ? HOUR)', [hashIp(ip), hours]);
   return Number(rows[0]?.n || 0);
 }
 async function recordGeneration({ topic, status, model, result, ip }) {
