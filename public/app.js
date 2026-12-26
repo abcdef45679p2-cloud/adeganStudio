@@ -324,7 +324,9 @@ async function generator() {
       bindResult(d.result, brief, d.meta); saveHistory(brief, d.result, d.meta); $('#historyWrap').innerHTML = historyPanel(); bindHistory();
     } catch (err) {
       const denied = /API key|key ditolak|401|403|404|model/i.test(err.message);
-      const hint = !status?.configured ? 'Pemilik perlu menambahkan API key lewat secret AI_PROVIDER_API_KEY.'
+      const busy = /Gemini sedang sibuk|503/i.test(err.message);
+      const hint = busy ? 'Gemini sedang mengalami gangguan sementara. Sistem sudah mencoba ulang sekali. Brief Anda tetap tersimpan di form; tunggu sebentar sebelum mencoba lagi agar tidak mengirim permintaan berulang.'
+        : !status?.configured ? 'Pemilik perlu menambahkan API key lewat secret AI_PROVIDER_API_KEY.'
         : denied ? 'Periksa API key penyedia dan pilihan model/alamat penyedia di Admin, lalu coba lagi.'
         : 'Brief Anda tetap di form. Coba lagi tanpa mengetik ulang.';
       $('#result').innerHTML = `<div class="notice">${esc(err.message)}</div><p class="small" style="margin-top:12px">${denied ? '<a href="/admin" data-link>Buka Admin</a> · ' : ''}${hint}</p>`;
