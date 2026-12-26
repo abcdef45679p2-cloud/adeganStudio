@@ -41,6 +41,7 @@ function download(name, text) {
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const typeLabel = t => ({ prompt: 'Prompt', skill: 'Skill & kit', course: 'Panduan' }[t] || t || 'Materi');
+const storyContextLabels = { random: 'Kehidupan sehari-hari — acak dan variatif', family: 'Keluarga dan rumah', school: 'Sekolah/kampus', work: 'Tempat kerja/usaha kecil', friends: 'Pertemanan/komunitas', neighborhood: 'Tetangga/lingkungan', commute: 'Transportasi/perjalanan', money: 'Uang/belanja/rencana hidup', digital: 'Media sosial/kehidupan digital', service: 'Pelanggan/layanan publik', habits: 'Rutinitas/kesehatan/kebiasaan', relationship: 'Hubungan pasangan dewasa' };
 function accessTag(x) {
   if (x.accessStatus === 'paid' || x.free === false) return '<span class="tag paid">Berbayar</span>';
   return `<span class="tag free">${esc(x.accessLabel || 'Gratis')}</span>`;
@@ -216,7 +217,7 @@ async function promptDetail(id) {
 
 function scriptText(r, meta = {}, brief = {}) {
   if (r.editedText) return r.editedText;
-  const L = [`# ${r.title}`, '', '## Brief produksi', `- Topik: ${brief.topic || '—'}`, `- Tujuan: ${brief.goal || '—'}`, `- Audiens: ${brief.audience || '—'}`, `- Platform: ${brief.platform || '—'}`, `- Durasi: ${brief.durationSec || '—'} detik`, `- Gaya: ${brief.style || '—'}`, `- Bahasa: ${brief.language || '—'}`, '', r.logline ? `**${r.logline}**` : '', r.hook ? `## Hook\n\n${r.hook}` : '', '', '## Naskah & prompt produksi', ''];
+  const L = [`# ${r.title}`, '', '## Brief produksi', `- Topik: ${brief.autoTopic ? `Dibuat otomatis oleh AI — ${r.title}` : (brief.topic || '—')}`, `- Konteks cerita: ${storyContextLabels[brief.storyContext] || storyContextLabels.random}`, `- Referensi jalan cerita: ${brief.storyReference || '—'}`, `- Tujuan: ${brief.goal || '—'}`, `- Audiens: ${brief.audience || '—'}`, `- Platform: ${brief.platform || '—'}`, `- Durasi: ${brief.durationSec || '—'} detik`, `- Gaya: ${brief.style || '—'}`, `- Bahasa: ${brief.language || '—'}`, '', r.logline ? `**${r.logline}**` : '', r.hook ? `## Hook\n\n${r.hook}` : '', '', '## Naskah & prompt produksi', ''];
   r.scenes.forEach((s, i) => {
     L.push(`## Adegan ${i + 1} — ${s.title} (${s.durationSec} dtk)`, s.narration, '');
     if (s.visual) L.push(`Visual: ${s.visual}`);
@@ -227,7 +228,6 @@ function scriptText(r, meta = {}, brief = {}) {
   if (r.cta) L.push(`CTA: ${r.cta}`, '');
   if (r.caption) L.push(`Caption: ${r.caption}`, '');
   if (r.hashtags?.length) L.push(r.hashtags.join(' '), '');
-  if (r.cta) L.push(`CTA: ${r.cta}`, '');
   if (r.notes) L.push(`Catatan: ${r.notes}`, '');
   if (meta.sourcePrompt) {
     const fence = '````';
@@ -277,7 +277,7 @@ function historyPanel() {
   let h = [];
   try { h = JSON.parse(localStorage.getItem('adegan-history') || '[]'); } catch { /* abaikan */ }
   if (!h.length) return '';
-  return `<div class="panel" style="margin-top:22px"><div class="row" style="justify-content:space-between"><h3>Riwayat naskah (browser ini)</h3><button class="btn btn-sm btn-ghost" id="clearH">Hapus</button></div><div class="prompt-list" id="hlist">${h.map((x, i) => `<button class="prompt-row" data-h="${i}" style="text-align:left;width:100%"><span class="prompt-num">${String(i + 1).padStart(2, '0')}</span><div><h3>${esc(x.result.title)}</h3><p>${new Date(x.at).toLocaleString('id-ID')} · ${esc(x.brief.topic).slice(0, 90)}</p></div><span class="arrow">↺</span></button>`).join('')}</div></div>`;
+  return `<div class="panel" style="margin-top:22px"><div class="row" style="justify-content:space-between"><h3>Riwayat naskah (browser ini)</h3><button class="btn btn-sm btn-ghost" id="clearH">Hapus</button></div><div class="prompt-list" id="hlist">${h.map((x, i) => `<button class="prompt-row" data-h="${i}" style="text-align:left;width:100%"><span class="prompt-num">${String(i + 1).padStart(2, '0')}</span><div><h3>${esc(x.result.title)}</h3><p>${new Date(x.at).toLocaleString('id-ID')} · ${esc(x.brief.autoTopic ? 'Topik otomatis' : x.brief.topic || '')} · ${esc(storyContextLabels[x.brief.storyContext] || '')}</p></div><span class="arrow">↺</span></button>`).join('')}</div></div>`;
 }
 function bindHistory() {
   let h = []; try { h = JSON.parse(localStorage.getItem('adegan-history') || '[]'); } catch { /* abaikan */ }
@@ -298,7 +298,10 @@ async function generator() {
     <form class="panel" id="gform">
       <div class="form-grid">
         <div class="field full"><label for="promptId">Prompt sumber dari ZIP</label><select id="promptId"><option value="">Pilih prompt…</option>${promptLibrary.items.map(p => `<option value="${esc(p.id)}" ${p.id === defaultPrompt ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select><span class="hint">Prompt yang dipilih memandu AI dan teks lengkapnya ikut di unduhan .md.</span></div>
-        <div class="field full"><label for="topic">Topik *</label><textarea id="topic" required maxlength="500" placeholder="Contoh: Kota Pompeii terkubur dalam satu malam">${esc(params.get('topic') || '')}</textarea></div>
+        <div class="field full"><label class="row" style="justify-content:flex-start;gap:10px"><input id="autoTopic" type="checkbox" style="width:auto"> Buatkan topik dan jalan cerita otomatis dari konteks</label><span class="hint">Centang untuk meminta AI memilih satu ide baru; atau isi topik sendiri.</span></div>
+        <div class="field full"><label for="topic">Topik (opsional bila otomatis)</label><textarea id="topic" maxlength="500" placeholder="Contoh: salah paham kecil di grup keluarga yang mengubah rencana akhir pekan">${esc(params.get('topic') || '')}</textarea></div>
+        <div class="field full"><label for="storyContext">Konteks kehidupan sehari-hari</label><select id="storyContext">${[['random','Acak dan variatif'],['family','Keluarga dan rumah'],['school','Sekolah/kampus'],['work','Tempat kerja/usaha kecil'],['friends','Pertemanan/komunitas'],['neighborhood','Tetangga/lingkungan'],['commute','Transportasi/perjalanan'],['money','Uang/belanja/rencana hidup'],['digital','Media sosial/kehidupan digital'],['service','Pelanggan/layanan publik'],['habits','Rutinitas/kesehatan/kebiasaan'],['relationship','Hubungan pasangan dewasa']].map(([v,l]) => `<option value="${v}">${l}</option>`).join('')}</select><span class="hint">Pilih satu segmen atau biarkan acak agar latar dan konfliknya bervariasi.</span></div>
+        <div class="field full"><label for="storyReference">Referensi jalan cerita (opsional)</label><textarea id="storyReference" maxlength="1200" placeholder="Contoh: seseorang menabung untuk membantu orang tua, tetapi muncul kebutuhan tak terduga; tutup dengan pilihan yang hangat dan realistis."></textarea></div>
         <div class="field"><label for="goal">Tujuan</label><input id="goal" maxlength="400" placeholder="Edukasi, hibur, penasaran"></div>
         <div class="field"><label for="audience">Audiens</label><input id="audience" maxlength="300" placeholder="Gen Z Indonesia, orang tua"></div>
         <div class="field"><label for="platform">Platform</label><select id="platform">${['TikTok', 'YouTube Shorts', 'Instagram Reels', 'YouTube', 'Facebook Reels', 'Lainnya'].map(x => `<option>${x}</option>`).join('')}</select></div>
@@ -314,8 +317,8 @@ async function generator() {
   bindHistory();
   $('#gform').onsubmit = async (e) => {
     e.preventDefault();
-    const brief = { topic: $('#topic').value.trim(), promptId: $('#promptId').value, goal: $('#goal').value, audience: $('#audience').value, platform: $('#platform').value, language: $('#language').value, style: $('#style').value, durationSec: Number($('#durationSec').value) };
-    if (!brief.topic) return toast('Topik wajib diisi', 'error');
+    const brief = { topic: $('#topic').value.trim(), autoTopic: $('#autoTopic').checked, storyContext: $('#storyContext').value, storyReference: $('#storyReference').value.trim(), promptId: $('#promptId').value, goal: $('#goal').value, audience: $('#audience').value, platform: $('#platform').value, language: $('#language').value, style: $('#style').value, durationSec: Number($('#durationSec').value) };
+    if (!brief.topic && !brief.autoTopic) return toast('Isi topik atau centang Buatkan topik otomatis', 'error');
     const btn = $('#genBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Menyusun naskah…';
     $('#result').innerHTML = '<div class="result-empty"><div><div class="spinner" style="margin:0 auto 12px;border-color:var(--line);border-top-color:var(--neon)"></div>AI sedang menyusun adegan…</div></div>';
     try {

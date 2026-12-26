@@ -8,6 +8,12 @@ const ai = require('../server/ai');
 test('validasi brief menolak input kosong dan durasi di luar batas', () => {
   assert.throws(() => validateBrief({ topic: '', durationSec: 60 }));
   assert.throws(() => validateBrief({ topic: 'Ide', durationSec: 5 }));
+  const auto = validateBrief({ topic: '', autoTopic: true, storyContext: 'work', storyReference: 'Salah paham kecil di tempat kerja', durationSec: 30 });
+  assert.equal(auto.autoTopic, true); assert.equal(auto.storyContext, 'work');
+  const autoMessages = buildMessages(auto);
+  assert.match(autoMessages[1].content, /buat sendiri satu topik/i);
+  assert.match(autoMessages[1].content, /tempat kerja/i);
+  assert.match(autoMessages[1].content, /Salah paham kecil di tempat kerja/);
   const b = validateBrief({ topic: '  Pompeii  ', durationSec: 90, language: 'xx', platform: 'TikTok' });
   assert.equal(b.topic, 'Pompeii'); assert.equal(b.durationSec, 90); assert.equal(b.language, 'id');
 });
@@ -88,7 +94,7 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
   const routes = await (await fetch(base + '/manus-routes.json')).json(); assert.ok(Array.isArray(routes.routes));
   assert.equal((await fetch(base + '/api/admin/ai')).status, 403);
   assert.equal((await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: '', durationSec: 60 }) })).status, 400);
-  const gen = await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: 'Kota yang hilang', durationSec: 30, promptId: '3e9f23a1-d3b5-4ea2-84fd-7332b0402eab' }) });
+  const gen = await fetch(base + '/api/script/generate', { method: 'POST', headers: genHeaders, body: JSON.stringify({ topic: 'Kota yang hilang', durationSec: 30, storyContext: 'work', storyReference: 'Seorang pekerja baru salah kirim pesan', promptId: '3e9f23a1-d3b5-4ea2-84fd-7332b0402eab' }) });
   assert.equal(gen.status, 200);
   const g = await gen.json(); assert.equal(g.result.title, 'Kota yang Hilang'); assert.equal(g.result.scenes.length, 1);
   assert.equal(g.meta.sourcePrompt.title, 'All-in-One Script Generator');
@@ -97,7 +103,13 @@ test('rute publik, generator AI nyata via transport mock, dan proteksi admin', a
   assert.ok(g.meta.skillDownloads.every(f => f.url.startsWith('/manus-storage/public/')));
   const chatCalls = calls.filter(c => c.url.endsWith('/chat/completions'));
   assert.equal(chatCalls.length, 3, 'satu 503 di-retry dan respons non-JSON diperbaiki otomatis');
+  assert.ok(JSON.parse(chatCalls[1].opts.body).messages.some(m => m.content.includes('Tempat kerja atau usaha kecil') && m.content.includes('Seorang pekerja baru salah kirim pesan')),
+    'konteks dan referensi cerita diteruskan ke AI');
   assert.ok(JSON.parse(chatCalls[2].opts.body).messages.some(m => m.content.includes('PERBAIKI FORMAT JSON')));
+  const autoGen = await fetch(base + '/api/script/generate', { method: 'POST', headers: { ...genHeaders, 'X-Forwarded-For': `198.51.100.${Math.floor(Math.random() * 200) + 1}` }, body: JSON.stringify({ topic: '', autoTopic: true, storyContext: 'family', storyReference: 'Anak dewasa menyusun kejutan sederhana untuk orang tua', durationSec: 30 }) });
+  assert.equal(autoGen.status, 200, 'topik kosong diterima saat autoTopic aktif');
+  const autoChat = calls.filter(c => c.url.endsWith('/chat/completions')).at(-1);
+  assert.ok(JSON.parse(autoChat.opts.body).messages.some(m => m.content.includes('buat sendiri satu topik') && m.content.includes('Keluarga dan kehidupan rumah') && m.content.includes('Anak dewasa menyusun kejutan')));
   rejectKey = true;
   const denied = await fetch(base + '/api/script/generate', { method: 'POST', headers: { ...genHeaders, 'X-Forwarded-For': `198.51.100.${Math.floor(Math.random() * 200) + 1}` }, body: JSON.stringify({ topic: 'Key salah', durationSec: 30 }) });
   assert.equal(denied.status, 502, '401 penyedia diterjemahkan ke 502 tanpa crash');
