@@ -1,0 +1,39 @@
+{
+ "source": "https://contribut.pages.dev/",
+ "scope": "Direct file links exposed in the four newly recovered prompt detail pages; no gated endpoint bypassed.",
+ "files": [
+  {
+   "campaign_id": "aa3971da-e435-4254-a13e-f6913d5e1d40",
+   "title": "AI Anime Fight Prompt",
+   "display_name": "Anime Master Prompt (TXT)",
+   "source_url": "https://uiloihovlfswtnviwqjr.supabase.co/functions/v1/file/1798269600.885ce4dd613ce394fe34e48ef21bf1d4d19f3d462f86d6e6929abd63ab987ee8/object/public/course-files/1a2a6157f7a-aff052830489fa7837bd9b5c/anime.txt",
+   "local_path": "public/resources/contribut-downloads/anime.txt",
+   "status": "downloaded",
+   "sha256": "246136814a0cb0edbe5f633fd56c616d617d48dcc56efd4dd6b3d970408c10be",
+   "bytes": 4732,
+   "storagePath": "/manus-storage/public/anime_da96d6e8.txt"
+  },
+  {
+   "campaign_id": "a77bbb72-a9dd-4ad6-991a-71c4e7a97ab5",
+   "title": "Cooking ASMR Niche",
+   "display_name": "Cooking ASMR Prompt (PDF)",
+   "source_url": "https://uiloihovlfswtnviwqjr.supabase.co/functions/v1/file/1798269900.0e7b7e951988769b818075c65084835cc00fe5fb1490812d98a1293e47a91eb8/object/public/course-files/1a2a6156fbd-da094a11c01e7d214c20afcc/Cooking_ASMR_Prompt_Generator.pdf",
+   "local_path": "public/resources/contribut-downloads/Cooking_ASMR_Prompt_Generator.pdf",
+   "status": "downloaded",
+   "sha256": "eba7a5851c8161749a441b469402e2900e7dcd2afc179e2ac073b9fb0159f2b1",
+   "bytes": 130515,
+   "storagePath": "/manus-storage/public/Cooking_ASMR_Prompt_Generator_276df1a8.pdf"
+  },
+  {
+   "campaign_id": "0a744e81-4316-43d6-9dd5-ed306a771187",
+   "title": "Commentary Shorts Script Prompt",
+   "display_name": "Commentary Script Prompt (PDF)",
+   "source_url": "https://uiloihovlfswtnviwqjr.supabase.co/functions/v1/file/1798269900.149dbb21a3e0d404f815d4813b3675dd0b1779a7d41284185a3d36db15446439/object/public/course-files/1a2a6156b52-206d1d5fd383273126cad231/Commentary_Shorts_Script_Writing_Prompt.pdf",
+   "local_path": "public/resources/contribut-downloads/Commentary_Shorts_Script_Writing_Prompt.pdf",
+   "status": "downloaded",
+   "sha256": "680b31278aeefc0b61dce79c789a548318b336eed5c4ba1edf5532d09615201c",
+   "bytes": 36770,
+   "storagePath": "/manus-storage/public/Commentary_Shorts_Script_Writing_Prompt_9911318e.pdf"
+  }
+ ]
+}

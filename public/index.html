@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AdeganStudio — Dari ide ke naskah siap kamera</title>
+<meta name="description" content="Katalog gratis Contribut, Prompt Library, dan generator naskah video dengan API AI milik Anda.">
+<meta name="theme-color" content="#111318">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Lewati ke konten</a>
+<header class="topbar">
+  <a class="wordmark" href="/" data-link>
+    <span class="clip-mark" aria-hidden="true"><b>A</b><i>S</i></span>
+    <span class="word">Adegan<em>Studio</em></span>
+  </a>
+  <nav class="mainnav" aria-label="Navigasi utama">
+    <a href="/katalog" data-nav="katalog">Katalog</a>
+    <a href="/prompt" data-nav="prompt">Prompt Library</a>
+    <a href="/generator" data-nav="generator">Generator</a>
+  </nav>
+  <div class="top-actions">
+    <span class="rec"><span class="rec-dot"></span><span id="recText">Studio aktif</span></span>
+    <button class="btn btn-neon btn-sm" id="topGenerate">Buat naskah</button>
+    <button class="menu-btn" id="menuBtn" aria-label="Buka menu" aria-expanded="false">☰</button>
+  </div>
+</header>
+<nav class="mobilenav" id="mobileNav" hidden>
+  <a href="/katalog" data-link>Katalog</a>
+  <a href="/prompt" data-link>Prompt Library</a>
+  <a href="/generator" data-link>Generator</a>
+  <a href="/admin" data-link>Admin</a>
+</nav>
+<main id="main" class="shell">
+  <aside class="rail">
+    <div class="rail-head">JELAJAHI</div>
+    <a href="/katalog" data-nav="katalog" data-link><span class="code">01</span>Katalog gratis</a>
+    <a href="/prompt" data-nav="prompt" data-link><span class="code">02</span>Prompt Library</a>
+    <a href="/generator" data-nav="generator" data-link><span class="code">03</span>Generator naskah</a>
+    <div class="rail-head">TIP</div>
+    <p class="rail-note">Salin prompt, ganti variabel, lalu paste ke Claude, Gemini, atau model pilihan Anda.</p>
+    <div class="rail-foot">
+      <a href="/admin" data-link>Konfigurasi AI</a>
+      <span>v2.0 · Webdev</span>
+    </div>
+  </aside>
+  <div class="canvas" id="view" aria-live="polite"></div>
+</main>
+<footer class="sitefoot">
+  <span>AdeganStudio — ruang kerja naskah &amp; prompt.</span>
+  <span>Katalog Contribut untuk materi gratis; item berbayar tidak disalin.</span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>

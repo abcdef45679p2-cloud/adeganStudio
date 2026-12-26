@@ -1,0 +1,143 @@
+{
+ "source": "https://contribut.pages.dev/?v=2",
+ "eligibility_rule": "is_free=true, status=released, is_purchase=false; paid/locked items excluded",
+ "catalog_counts": {
+  "eligible_posts": 62,
+  "posts_with_exact_prompt_text": 14,
+  "posts_with_verified_attachments": 2,
+  "posts_checked_without_attachment_list": 15,
+  "posts_checked_prompt_cards": 2
+ },
+ "verified_contribut_downloads": [
+  {
+   "title": "Scarred Ricks Character + Skill",
+   "source_url": "https://contribut.pages.dev/?p=12ecb1ea",
+   "local_path": "/resources/ricks-character-scarred-skill.zip",
+   "source_filename": "ricks-character-scarred-skill.zip",
+   "type": "ZIP archive",
+   "status": "downloaded; ZIP integrity passed",
+   "attribution": "n0ble.x",
+   "post_id": "12ecb1ea-9cb7-464f-9a6a-5555a2dc17e7",
+   "sha256": "9288747d8c31c4c0d8d4a7815599f1dad7c56492e5de785e57bc92239ac081c4"
+  },
+  {
+   "title": "Ricks Clips Kit",
+   "source_url": "https://contribut.pages.dev/?p=f51f41b8",
+   "local_path": "/resources/ricks-clips-kit_1.zip",
+   "source_filename": "ricks-clips-kit_1.zip",
+   "type": "ZIP archive",
+   "status": "downloaded from unlocked free release; ZIP integrity passed",
+   "attribution": "Zeddy (leegnanaman), Muse version by Kzyle",
+   "post_id": "f51f41b8-b8fd-4b0d-9227-fd61f38e8ea6",
+   "sha256": "cec73283b67a0f1368c1832649df595d18dcae5f6a7607e54cc6f2de69af7aa0"
+  },
+  {
+   "title": "Ricks Clips Kit — Walk Layers, small version",
+   "source_url": "https://contribut.pages.dev/?p=f51f41b8",
+   "local_path": "/resources/walk_layers_40_small.zip",
+   "source_filename": "walk_layers_40_small.zip",
+   "type": "ZIP archive",
+   "status": "downloaded from unlocked free release; ZIP integrity passed",
+   "attribution": "Zeddy (leegnanaman), Muse version by Kzyle",
+   "post_id": "f51f41b8-b8fd-4b0d-9227-fd61f38e8ea6",
+   "sha256": "2ead960c5efa0938267f080bfce57977cd5a0e83cdba2d594cdbc2b5a9805344"
+  }
+ ],
+ "checked_free_posts_without_attachment_list": [
+  {
+   "title": "Kino Style Kit",
+   "source_url": "https://contribut.pages.dev/?p=d2209fd4",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "How to Escape View Jail (25 pages)",
+   "source_url": "https://contribut.pages.dev/?p=503b69ba",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "Toon 2D Shorts Skill",
+   "source_url": "https://contribut.pages.dev/?p=7c61fdb4",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "Clear AI Voice Skill",
+   "source_url": "https://contribut.pages.dev/?p=b5833ecd",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "10 Viral AI Animation Styles",
+   "source_url": "https://contribut.pages.dev/?p=1e37d662",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "Town Story Engine",
+   "source_url": "https://contribut.pages.dev/?p=aaa8a141",
+   "status": "free release opened; no repository or download link displayed"
+  },
+  {
+   "title": "Meme Sound Effects Pack",
+   "source_url": "https://contribut.pages.dev/?p=b2d868a3",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "Ricks Clips Style for Muse AI",
+   "source_url": "https://contribut.pages.dev/?p=667fb16f",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "3d multi-purpose stickman (will dissapear on jan 10)",
+   "source_url": "https://contribut.pages.dev/?p=d7a2cbfa",
+   "status": "free release opened; no file list or download link displayed"
+  },
+  {
+   "title": "Faceless Shorts Skill",
+   "source_url": "https://contribut.pages.dev/?p=6c2f2527",
+   "status": "unlocked free release opened; description and preview only; no downloadable attachment/link displayed after scrolling"
+  },
+  {
+   "title": "Claude Animation Skills Pack",
+   "source_url": "https://contribut.pages.dev/?p=6396bbbc",
+   "status": "unlocked free release opened; description/preview only; no downloadable attachment/link displayed after scrolling"
+  },
+  {
+   "title": "Explainer Video Skill (100+ Styles)",
+   "source_url": "https://contribut.pages.dev/?p=de6c77ff",
+   "status": "unlocked free release opened; preview and description only; no downloadable attachment/link displayed"
+  },
+  {
+   "title": "Analyze like a chess (you need a short movie clip)",
+   "source_url": "https://contribut.pages.dev/?p=25ce4efd",
+   "status": "free release opened; description/preview only; no downloadable attachment/link displayed"
+  },
+  {
+   "title": "Muse AI Skill for Roblox Videos",
+   "source_url": "https://contribut.pages.dev/?p=0d81df4d",
+   "status": "unlocked free release opened; description/preview only; no downloadable attachment/link displayed"
+  },
+  {
+   "title": "Cutaway Shorts Skill",
+   "source_url": "https://contribut.pages.dev/?p=2e71f8da",
+   "status": "unlocked free release opened; description/preview only; no downloadable attachment/link displayed"
+  }
+ ],
+ "checked_free_prompt_cards": [
+  {
+   "title": "Ricks Clips Master Prompt",
+   "source_url": "https://contribut.pages.dev/?p=141bb45f",
+   "status": "free prompt card; exact text already captured in public/free-catalog.json; no attachment control displayed"
+  },
+  {
+   "title": "Roblox \"In This Town\" Skill",
+   "source_url": "https://contribut.pages.dev/?p=162e8d15",
+   "status": "free prompt card; exact text already captured in public/free-catalog.json; no attachment control displayed"
+  }
+ ],
+ "preexisting_unverified_files": [
+  {
+   "filename": "Horror-Comedy-main.zip",
+   "local_path": null,
+   "status": "preserved from prior project; not attributed to Contribut and not counted as a collected Contribut resource",
+   "storagePath": "/manus-storage/public/Horror-Comedy-main_c9973a45.zip"
+  }
+ ]
+}

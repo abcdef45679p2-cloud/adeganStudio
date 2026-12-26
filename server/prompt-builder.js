@@ -1,0 +1,47 @@
+'use strict';
+const PLATFORMS = ['TikTok', 'YouTube Shorts', 'Instagram Reels', 'YouTube', 'Facebook Reels', 'Lainnya'];
+const STYLES = ['Stickman animasi 3D', 'Kartun 2D', 'Dokumenter sejarah', 'Eksplainer 3D', 'Horror animasi', 'Drama AI', 'Motivasi', 'Review / ranking'];
+const LANGUAGES = { id: 'Bahasa Indonesia', en: 'English', tl: 'Tagalog / Taglish' };
+
+function validateBrief(b) {
+  const topic = String(b.topic || '').trim();
+  if (!topic) throw new Error('Topik wajib diisi');
+  if (topic.length > 500) throw new Error('Topik maksimal 500 karakter');
+  const durationSec = Number(b.durationSec);
+  if (!(durationSec >= 15 && durationSec <= 300)) throw new Error('Durasi harus 15–300 detik');
+  const field = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  return {
+    topic,
+    goal: field(b.goal, 400),
+    audience: field(b.audience, 300),
+    platform: PLATFORMS.includes(b.platform) ? b.platform : 'TikTok',
+    durationSec: Math.round(durationSec),
+    style: STYLES.includes(b.style) ? b.style : STYLES[0],
+    language: LANGUAGES[b.language] ? b.language : 'id',
+  };
+}
+
+function buildMessages(b) {
+  const system = [
+    'Anda adalah penulis naskah dan prompt engineer untuk video short-form/animasi AI.',
+    'Balas HANYA dengan satu objek JSON valid, tanpa teks di luar JSON.',
+    'Struktur JSON: {"title":string,"logline":string,"hook":string,"scenes":[{"title":string,"durationSec":number,"narration":string,"visual":string,"imagePrompt":string,"videoPrompt":string}],"cta":string,"caption":string,"hashtags":[string],"notes":string}.',
+    'Narasi harus terdengar alami saat dibacakan; hook kuat dalam 1–3 detik pertama; jumlah adegan menyesuaikan durasi (sekitar 5–8 detik per adegan).',
+    'imagePrompt berbahasa Inggris: detail karakter, set, komposisi, cahaya, gaya visual konsisten untuk text-to-image.',
+    'videoPrompt berbahasa Inggris: lanjutkan dari imagePrompt dengan gerak aksi dan kamera, konsisten antar adegan.',
+    'Untuk tema historis, tandai fakta yang belum terverifikasi di notes; jangan mengarang sumber.',
+    'Sertakan variabel yang perlu diganti pemakai dalam kurung siku, misalnya [NAMA TOKOH].',
+  ].join('\n');
+  const user = [
+    `Topik: ${b.topic}`,
+    `Tujuan: ${b.goal || 'hibur dan pertahankan perhatian penonton'}`,
+    `Audiens: ${b.audience || 'penonton umum berbahasa Indonesia'}`,
+    `Platform: ${b.platform}`,
+    `Durasi total: ${b.durationSec} detik`,
+    `Gaya visual: ${b.style}`,
+    `Bahasa naskah: ${LANGUAGES[b.language]}`,
+  ].join('\n');
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+module.exports = { buildMessages, validateBrief, PLATFORMS, STYLES, LANGUAGES };

@@ -1,0 +1,80 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { validateBrief, buildMessages } = require('../server/prompt-builder');
+const ai = require('../server/ai');
+
+test('validasi brief menolak input kosong dan durasi di luar batas', () => {
+  assert.throws(() => validateBrief({ topic: '', durationSec: 60 }));
+  assert.throws(() => validateBrief({ topic: 'Ide', durationSec: 5 }));
+  const b = validateBrief({ topic: '  Pompeii  ', durationSec: 90, language: 'xx', platform: 'TikTok' });
+  assert.equal(b.topic, 'Pompeii'); assert.equal(b.durationSec, 90); assert.equal(b.language, 'id');
+});
+
+test('instruksi generator meminta JSON dengan adegan, imagePrompt, dan videoPrompt', () => {
+  const m = buildMessages(validateBrief({ topic: 'Gunung Krakatau', durationSec: 60 }));
+  assert.equal(m[0].role, 'system'); assert.match(m[0].content, /HANYA dengan satu objek JSON/);
+  assert.match(m[0].content, /imagePrompt/); assert.match(m[1].content, /60 detik/);
+});
+
+test('normalisasi naskah memvalidasi skema dan membatasi ukuran', () => {
+  const r = ai.normalizeScript({ title: 'X', scenes: [{ narration: 'Halo', durationSec: 999 }] }, 60);
+  assert.equal(r.scenes[0].durationSec, 60); assert.equal(r.title, 'X');
+  assert.throws(() => ai.normalizeScript({ scenes: [] }, 60));
+  assert.equal(ai.parseJson('```json\n{"a":1}\n```').a, 1);
+});
+
+test('base URL memblokir HTTP, kredensial, dan host lokal', () => {
+  assert.throws(() => ai.validateBaseUrl('http://api.example.com/v1'));
+  assert.throws(() => ai.validateBaseUrl('https://u:p@api.example.com/v1'));
+  assert.throws(() => ai.validateBaseUrl('https://localhost/v1'));
+  assert.throws(() => ai.validateBaseUrl('https://127.0.0.1/v1'));
+  assert.equal(ai.validateBaseUrl('https://api.example.com/v1/'), 'https://api.example.com/v1');
+});
+
+test('rute publik, generator AI nyata via transport mock, dan proteksi admin', async (t) => {
+  const calls = [];
+  ai.setFetch(async (url, opts) => {
+    calls.push({ url, opts });
+    assert.match(url, /^https:\/\/api\.mock\.test\/v1\//);
+    assert.equal(opts.headers.Authorization, 'Bearer test-key-123456');
+    if (url.endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'mock-model' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const b = JSON.parse(opts.body);
+    assert.equal(b.response_format.type, 'json_object');
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: 'Kota yang Hilang', logline: 'L', hook: 'H', scenes: [{ title: 'Buka', durationSec: 5, narration: 'Kota ini hilang.', imagePrompt: 'ancient city', videoPrompt: 'camera push' }], hashtags: ['#sejarah'] }) } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  process.env.AI_PROVIDER_API_KEY = 'test-key-123456';
+  process.env.ADMIN_EMAIL = 'owner@example.com';
+  const db = require('../server/db');
+  const originalGetAI = db.getAI;
+  db.getAI = async () => ({ baseUrl: 'https://api.mock.test/v1', model: 'mock-model', temperature: 0.5, maxTokens: 1000 });
+  const { app } = require('../server');
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(r => server.on('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => {
+    ai.setFetch(null); db.getAI = originalGetAI; delete process.env.AI_PROVIDER_API_KEY; delete process.env.ADMIN_EMAIL;
+    server.closeAllConnections?.(); await new Promise(r => server.close(r)); await db.closePool();
+  });
+  let health; for (let i = 0; i < 50; i++) { health = await (await fetch(base + '/api/health')).json(); if (health.db) break; await new Promise(r => setTimeout(r, 200)); }
+  assert.equal(health.db, true, 'database uji harus siap');
+  const cat = await (await fetch(base + '/api/catalog')).json();
+  assert.equal(cat.count, 90); assert.equal(new Set(cat.items.map(x => x.id)).size, 90);
+  assert.ok(cat.items.every(x => String(x.thumbnailStorage).startsWith('/manus-storage/public/')));
+  const prompts = await (await fetch(base + '/api/prompts')).json(); assert.equal(prompts.count, 19);
+  const detail = await (await fetch(base + '/api/catalog/aa3971da-e435-4254-a13e-f6913d5e1d40')).json();
+  assert.ok(detail.files.some(f => f.url.startsWith('/manus-storage/public/') && f.url.endsWith('.txt')));
+  assert.ok(detail.prompt && detail.prompt.prompt.length > 500);
+  assert.equal((await fetch(base + '/api/catalog/does-not-exist')).status, 404);
+  const routes = await (await fetch(base + '/manus-routes.json')).json(); assert.ok(Array.isArray(routes.routes));
+  assert.equal((await fetch(base + '/api/admin/ai')).status, 403);
+  assert.equal((await fetch(base + '/api/script/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: '', durationSec: 60 }) })).status, 400);
+  const gen = await fetch(base + '/api/script/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: 'Kota yang hilang', durationSec: 30 }) });
+  assert.equal(gen.status, 200);
+  const g = await gen.json(); assert.equal(g.result.title, 'Kota yang Hilang'); assert.equal(g.result.scenes.length, 1);
+  const chatCalls = calls.filter(c => c.url.endsWith('/chat/completions'));
+  assert.equal(chatCalls.length, 1);
+  const st = await (await fetch(base + '/api/ai/status')).json(); assert.equal(st.providerReady, true);
+  const me = await (await fetch(base + '/api/auth/me')).json(); assert.equal(me.user, null);
+});

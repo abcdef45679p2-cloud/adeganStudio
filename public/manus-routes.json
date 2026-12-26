@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"Beranda"},{"path":"/katalog","title":"Katalog gratis Contribut"},{"path":"/katalog/:id","title":"Detail item katalog"},{"path":"/prompt","title":"Prompt Library"},{"path":"/prompt/:id","title":"Detail prompt"},{"path":"/generator","title":"Generator naskah"},{"path":"/admin","title":"Konfigurasi AI pemilik"}]}
