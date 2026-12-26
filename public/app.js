@@ -340,12 +340,12 @@ async function adminPage() {
   <div class="admin-grid" style="margin-top:26px">
     <form class="panel" id="aform"><div class="row" style="justify-content:space-between"><h3>Penyedia AI</h3><span class="status-pill ${cfg.keyConfigured ? 'ok' : 'no'}">${cfg.keyConfigured ? 'Key tersedia' : 'Key belum diatur'}</span></div>
       <div class="form-grid" style="margin-top:16px">
-        <div class="field full"><label for="baseUrl">Base URL (OpenAI-compatible)</label><input id="baseUrl" required value="${esc(cfg.baseUrl)}" placeholder="https://api.openai.com/v1"></div>
-        <div class="field"><label for="model">Model</label><input id="model" required value="${esc(cfg.model)}" placeholder="gpt-4o-mini"></div>
+        <div class="field full"><label for="baseUrl">Base URL (OpenAI-compatible)</label><input id="baseUrl" required value="${esc(cfg.baseUrl)}" placeholder="https://generativelanguage.googleapis.com/v1beta/openai"></div>
+        <div class="field"><label for="model">Model</label><input id="model" required value="${esc(cfg.model)}" placeholder="gemini-3.5-flash"></div>
         <div class="field"><label for="temperature">Temperature (0–1.5)</label><input id="temperature" type="number" step="0.1" min="0" max="1.5" value="${esc(cfg.temperature)}"></div>
         <div class="field"><label for="maxTokens">Maks token (300–6000)</label><input id="maxTokens" type="number" min="300" max="6000" value="${esc(cfg.maxTokens)}"></div>
       </div>
-      <p class="hint" style="margin-top:12px">Contoh: OpenAI https://api.openai.com/v1 · Groq https://api.groq.com/openai/v1 · OpenRouter https://openrouter.ai/api/v1 · DeepSeek https://api.deepseek.com/v1. Nama model mengikuti katalog masing-masing penyedia.</p>
+      <p class="hint" style="margin-top:12px">Contoh: Google Gemini https://generativelanguage.googleapis.com/v1beta/openai · OpenAI https://api.openai.com/v1 · Groq https://api.groq.com/openai/v1 · OpenRouter https://openrouter.ai/api/v1 · DeepSeek https://api.deepseek.com/v1. Nama model mengikuti katalog masing-masing penyedia.</p>
       <div class="row" style="margin-top:16px"><button class="btn btn-neon" id="saveA">Simpan</button><button class="btn" type="button" id="testA">Uji koneksi</button><span id="testMsg" class="small"></span></div></form>
     <div class="panel"><h3>Akun &amp; keamanan</h3><p class="small muted">${esc(me.user.email || me.user.name || '')}</p><p class="hint">Uji koneksi memeriksa daftar model pada endpoint tanpa membuat naskah.</p><button class="btn btn-ghost" id="logout" style="margin-top:10px">Keluar</button></div>
   </div>`;

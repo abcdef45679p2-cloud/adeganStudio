@@ -90,8 +90,8 @@ async function seedIfNeeded() {
 }
 
 const DEFAULT_AI = {
-  baseUrl: 'https://api.openai.com/v1',
-  model: 'gpt-4o-mini',
+  baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  model: 'gemini-3.5-flash',
   temperature: 0.7,
   maxTokens: 3000,
 };

@@ -72,8 +72,10 @@ async function testConnection(ai) {
   catch { throw new AIError('Tidak dapat menghubungi penyedia.'); }
   if (!res.ok) throw new AIError(res.status === 401 || res.status === 403 ? 'API key ditolak.' : `Penyedia mengembalikan ${res.status}.`);
   const data = await readJsonLimited(res, 512 * 1024).catch(() => ({}));
-  const ids = Array.isArray(data.data) ? data.data.map(m => m.id).filter(Boolean) : [];
-  return { ok: true, modelFound: ids.includes(ai.model), modelCount: ids.length };
+  const ids = Array.isArray(data.data) ? data.data.map(m => String(m.id || '')).filter(Boolean) : [];
+  const norm = (s) => String(s).replace(/^models\//, '');
+  const wanted = norm(ai.model);
+  return { ok: true, modelFound: ids.some(id => norm(id) === wanted), modelCount: ids.length };
 }
 
 function parseJson(text) {
